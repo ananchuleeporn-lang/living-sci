@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>เกมสิ่งมีชีวิตและสิ่งไม่มีชีวิต</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<style>
+
+html,body{
+margin:0;
+padding:0;
+overflow:hidden;
+width:100%;
+height:100%;
+font-family:Arial,sans-serif;
+}
+
+#video{
+position:fixed;
+top:0;
+left:0;
+width:100vw;
+height:100vh;
+object-fit:cover;
+transform:scaleX(-1);
+z-index:-2;
+}
+
+.overlay{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.15);
+z-index:-1;
+}
+
+#score{
+position:absolute;
+top:20px;
+left:20px;
+font-size:50px;
+font-weight:bold;
+color:white;
+text-shadow:2px 2px 5px black;
+}
+
+#timer{
+position:absolute;
+top:20px;
+right:20px;
+font-size:50px;
+font-weight:bold;
+color:white;
+text-shadow:2px 2px 5px black;
+}
+
+.item{
+position:absolute;
+font-size:90px;
+user-select:none;
+pointer-events:none;
+}
+
+#player{
+position:absolute;
+width:90px;
+height:90px;
+border-radius:50%;
+background:lime;
+border:5px solid white;
+box-shadow:0 0 20px lime;
+z-index:999;
+}
+
+#message{
+position:absolute;
+top:100px;
+left:50%;
+transform:translateX(-50%);
+font-size:50px;
+font-weight:bold;
+color:yellow;
+text-shadow:2px 2px 5px black;
+}
+
+</style>
+</head>
+
+<body>
+
+<video id="video" autoplay playsinline muted></video>
+<div class="overlay"></div>
+
+<div id="score">คะแนน : 0</div>
+<div id="timer">60</div>
+<div id="message"></div>
+
+<div id="player"></div>
+
+<script>
+
+let score = 0;
+let timeLeft = 60;
+
+const player = document.getElementById("player");
+const message = document.getElementById("message");
+
+const living = [
+"🐱","🐶","🐰","🐦","🐟","🦋","🌳","🌻"
+];
+
+const nonliving = [
+"🚗","✏️","📚","🪑","⚽","🚲","🧸","🚌"
+];
+
+let playerX = window.innerWidth/2;
+let playerY = window.innerHeight/2;
+
+function updateScore(){
+document.getElementById("score").innerHTML =
+"คะแนน : " + score;
+}
+
+function showMessage(text){
+
+message.innerHTML = text;
+
+setTimeout(()=>{
+message.innerHTML = "";
+},800);
+
+}
+
+function createItem(){
+
+const div = document.createElement("div");
+div.className = "item";
+
+const isLiving = Math.random() > 0.5;
+
+if(isLiving){
+
+div.innerHTML =
+living[Math.floor(Math.random()*living.length)];
+
+div.dataset.score = 5;
+
+}else{
+
+div.innerHTML =
+nonliving[Math.floor(Math.random()*nonliving.length)];
+
+div.dataset.score = 0;
+
+}
+
+const startX =
+Math.random() * (window.innerWidth-150);
+
+div.style.left = startX + "px";
+div.style.top = (window.innerHeight+100) + "px";
+
+document.body.appendChild(div);
+
+let y = window.innerHeight+100;
+
+const move = setInterval(()=>{
+
+y -= 4;
+
+div.style.top = y + "px";
+
+const rect = div.getBoundingClientRect();
+
+if(
+playerX > rect.left &&
+playerX < rect.right &&
+playerY > rect.top &&
+playerY < rect.bottom
+){
+
+const addScore =
+Number(div.dataset.score);
+
+score += addScore;
+
+updateScore();
+
+if(addScore > 0){
+showMessage("+5 คะแนน");
+}else{
+showMessage("0 คะแนน");
+}
+
+div.remove();
+clearInterval(move);
+
+}
+
+if(y < -120){
+
+div.remove();
+clearInterval(move);
+
+}
+
+},16);
+
+}
+
+setInterval(createItem,1200);
+
+setInterval(()=>{
+
+timeLeft--;
+
+document.getElementById("timer").innerHTML =
+timeLeft;
+
+if(timeLeft <= 0){
+
+alert("จบเกม\nคะแนนรวม " + score + " คะแนน");
+
+location.reload();
+
+}
+
+},1000);
+
+const video =
+document.getElementById("video");
+
+const pose = new Pose({
+
+locateFile:(file)=>{
+
+return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`;
+
+}
+
+});
+
+pose.setOptions({
+
+modelComplexity:1,
+smoothLandmarks:true,
+minDetectionConfidence:0.5,
+minTrackingConfidence:0.5
+
+});
+
+pose.onResults((results)=>{
+
+if(results.poseLandmarks){
+
+const nose =
+results.poseLandmarks[0];
+
+playerX =
+window.innerWidth -
+(nose.x * window.innerWidth);
+
+playerY =
+nose.y * window.innerHeight;
+
+player.style.left =
+(playerX - 45) + "px";
+
+player.style.top =
+(playerY - 45) + "px";
+
+}
+
+});
+
+const camera = new Camera(video,{
+
+onFrame: async ()=>{
+
+await pose.send({
+image: video
+});
+
+},
+
+width:640,
+height:480
+
+});
+
+camera.start();
+
+</script>
+
+</body>
+</html>
